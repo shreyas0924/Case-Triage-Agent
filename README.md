@@ -1,58 +1,37 @@
-# Salesforce DX Project
+# Agentforce Case Triage Agent
 
-Salesforce DX is a development approach that brings source-driven development, team collaboration, and continuous integration to the Salesforce Platform. Instead of working directly in an org through a web browser, you work with metadata as source files in a local DX project, track changes in version control, and deploy through automated processes.
+An Agentforce-powered Salesforce solution that automatically classifies incoming Cases by type and urgency, routes them to the appropriate support queue using configurable Custom Metadata rules, and generates draft first-response replies for agent review.
 
-This project template gets you started with the tools and structure you need to build Salesforce applications using source control, scratch orgs, and the Salesforce CLI.
+## Architecture Overview
 
-## Prerequisites
-
-Before you start, make sure you have:
-
-- **Salesforce CLI** - Download from [developer.salesforce.com/tools/salesforcecli](https://developer.salesforce.com/tools/salesforcecli). See [Install Salesforce CLI](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_install_cli.htm) for details.
-- **VS Code with Salesforce Extension Pack** - See [Installation Instructions](https://developer.salesforce.com/docs/platform/sfvscode-extensions/guide/install.html) for details. Includes the Agentforce Vibes extension.
-- **A development org** - Sign up for a free Developer Edition org [here](https://developer.salesforce.com/signup).
-- **Dev Hub enabled** (optional, required to create scratch orgs) - You can enable Dev Hub in your development org under Setup > Dev Hub.  See [Provide Developers Access to Salesforce DX Tools](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_setup_dx_tools.htm).
+- **Agentforce Triage Agent**: Evaluates incoming Case details (`Subject`, `Description`, `Origin`) to determine classification and generate an initial customer response draft.
+- **Apex Invocable Actions**:
+  - `Get_Queue_Mapping`: Queries `Queue_Routing_Rule__mdt` based on Case Type and Urgency (with fallback resolution) to return the target Queue Name.
+  - `Update_Case_Queue`: Resolves the target `Group` (`Type = 'Queue'`) and reassigns the Case `OwnerId`.
+- **Metadata-Driven Routing (`Queue_Routing_Rule__mdt`)**: Decouples queue assignment rules from Apex code, allowing admins to add or update routing combinations directly in Setup without redeployment.
 
 ## Project Structure
 
-Your DX project follows this structure:
+```text
+force-app/main/default/
+├── classes/                  # Invocable Apex actions and unit test classes
+├── customMetadata/           # Queue_Routing_Rule__mdt rule records
+├── objects/                  # Custom Metadata Type definition (Queue_Routing_Rule__mdt)
+└── queues/                   # Support Queue definitions (Case-enabled)
+└── manifest/package.xml
 
-- **`force-app/main/default/`** - Your metadata source files live in this default package directory. You can configure additional package directories in the `sfdx-project.json` file.
-- **`config/`** - Scratch org definitions and project settings
-- **`scripts/`** - Automation scripts for common tasks
-- **`sfdx-project.json`** - Project manifest that defines package directories, namespace, API version, and other project-level settings
+```
 
-See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_ws_config.htm).
+## Setup and Deployment
 
-## Get Started
-
-Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.
-
-## Common Salesforce CLI Commands
-
-Here are common CLI commands that you'll use the most:
-
-- `sf org login web`: Authorize an org
-- `sf org open`: Open your org in a browser
-- `sf org create scratch`: Create a scratch org
-- `sf project deploy start`: Deploy metadata to your org
-- `sf project retrieve start`: Retrieve metadata from your org
-- `sf template generate <artifact>`: Scaffold new components, such as Apex classes and triggers, LWC components, Lightning apps, and more
-- `sf apex <command>`: Run Apex tests, run anonymous Apex blocks, and view logs
-- `sf data <command>`: Work with test data
-- `sf alias <command>`: Manage org aliases
-- `sf config <command>`: Configure CLI settings
-
-## Use Agentforce Vibes to Build Lightning Apps
-
-Transform your ideas into custom Lightning apps that extend CRM workflows directly in Lightning Experience. Through natural conversations with Agentforce Vibes, implement custom objects and fields, complex business logic, and dynamic UI components. See [Build a Lightning App Using Agentforce Vibes](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/lexapp-overview.html).
-
-## Additional Resources
-
-- [Agentforce Vibes Developer Guide](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/einstein-overview.html)
-- [Salesforce CLI Installation Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_intro.htm)
-- [Salesforce DX Developer Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/)
-- [Salesforce CLI Command Reference](https://developer.salesforce.com/docs/atlas.en-us.sfdx_cli_reference.meta/sfdx_cli_reference/)
-- [Salesforce CLI Plugin Development Guide](https://developer.salesforce.com/docs/platform/salesforce-cli-plugin/guide/conceptual-overview.html)
-- [Salesforce VS Code Extensions Documentation](https://developer.salesforce.com/tools/vscode/)
-
+1. **Deploy Metadata**:
+   ```bash
+   sf project deploy start --manifest manifest/package.xml (Add your components in this file)
+   ```
+2. **Verify Queues**:
+   - Confirm queues exist under **Setup > Queues** with **Case** added as a supported object and active queue members assigned.
+3. **Configure Routing Rules**:
+   - Manage routing mappings under **Setup > Custom Metadata Types > Queue Routing Rule > Manage Records**.
+   - Ensure `Target_Queue_Name__c` matches the exact Queue label.
+4. **Activate Agent**:
+   - Enable the Agentforce Case Triage Agent in **Setup > Agents** and verify the invocable actions are assigned to the triage topic.
